@@ -1,0 +1,366 @@
+{
+  "name": "Papers Topic Page -Shared version",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node (JavaScript) -> returns { html } for your UI.\n// Make sure your n8n Webhook node uses:\n// - Field Name for Binary Data: file0\n// - Respond: Using \"Respond to Webhook\" node (recommended for CORS headers)\n\nconst WEBHOOK_URL = \"https://n8n.jurnivo.tech/webhook/papers-qa-submit\"; \n// Use /webhook/ when the workflow is activated.\n\nconst html = `<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>Topic Labeling</title>\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <style>\n    * { box-sizing: border-box; }\n    body {\n      margin: 0; padding: 0;\n      font-family: system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n      background: #f3f4f6;\n      display: flex;\n      justify-content: center;\n      align-items: flex-start;\n      min-height: 100vh;\n    }\n    .container {\n      background: #ffffff;\n      margin: 24px;\n      padding: 24px 24px 32px;\n      border-radius: 16px;\n      max-width: 720px;\n      width: 100%;\n      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15);\n    }\n    h1 {\n      font-size: 1.8rem;\n      margin: 0 0 0.25rem;\n      text-align: center;\n      color: #111827;\n    }\n    .subtitle {\n      text-align: center;\n      color: #6b7280;\n      font-size: 0.95rem;\n      margin-bottom: 1.5rem;\n    }\n    label {\n      display: block;\n      font-weight: 600;\n      margin-bottom: 0.35rem;\n      color: #111827;\n    }\n    input[type=\"file\"], textarea {\n      width: 100%;\n      font: inherit;\n      margin-bottom: 0.75rem;\n    }\n    input[type=\"file\"] {\n      padding: 8px;\n      border-radius: 8px;\n      border: 1px solid #d1d5db;\n      background: #f9fafb;\n    }\n    textarea {\n      min-height: 140px;\n      resize: vertical;\n      padding: 10px 12px;\n      border-radius: 8px;\n      border: 1px solid #d1d5db;\n      background: #f9fafb;\n      white-space: pre-wrap;\n    }\n    textarea:focus, input[type=\"file\"]:focus {\n      outline: none;\n      border-color: #3b82f6;\n      box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.4);\n    }\n    .hint {\n      font-size: 0.82rem;\n      color: #6b7280;\n      margin-bottom: 0.75rem;\n    }\n    .separator {\n      display: flex;\n      align-items: center;\n      margin: 1rem 0;\n      color: #9ca3af;\n      font-size: 0.8rem;\n      text-transform: uppercase;\n      letter-spacing: 0.08em;\n    }\n    .separator::before, .separator::after {\n      content: \"\";\n      flex: 1;\n      height: 1px;\n      background: #e5e7eb;\n    }\n    .separator span { margin: 0 0.75rem; }\n    .row {\n      display: flex;\n      gap: 10px;\n      align-items: center;\n      justify-content: space-between;\n      flex-wrap: wrap;\n      margin-top: 8px;\n    }\n    button {\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      gap: 0.4rem;\n      padding: 0.6rem 1.2rem;\n      border-radius: 999px;\n      border: none;\n      font-weight: 600;\n      font-size: 0.95rem;\n      cursor: pointer;\n    }\n    #submitBtn {\n      background: #2563eb;\n      color: white;\n      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);\n    }\n    #submitBtn:hover:not(:disabled) { background: #1d4ed8; }\n    #submitBtn:disabled { opacity: 0.6; cursor: not-allowed; box-shadow: none; }\n    #clearBtn {\n      background: #e5e7eb;\n      color: #111827;\n    }\n    #clearBtn:hover:not(:disabled) { background: #d1d5db; }\n    #result { margin-top: 16px; }\n    .card {\n      margin-top: 12px;\n      padding: 12px;\n      border: 1px solid #e5e7eb;\n      border-radius: 12px;\n      background: #f9fafb;\n    }\n    .muted { margin-top: 8px; color: #6b7280; font-size: 0.92rem; line-height: 1.35; }\n    .error { color: #b91c1c; font-weight: 700; }\n    .ok { color: #065f46; font-weight: 700; }\n    pre {\n      background: #0b1220;\n      color: #e5e7eb;\n      padding: 10px 12px;\n      border-radius: 10px;\n      overflow: auto;\n      max-height: 260px;\n      white-space: pre-wrap;\n      word-break: break-word;\n      margin: 8px 0 0;\n      font-size: 0.85rem;\n    }\n    .tiny { font-size: 0.78rem; color: #6b7280; margin-top: 6px; }\n  </style>\n</head>\n\n<body>\n  <div class=\"container\">\n    <h1> Topic Labeling</h1>\n    <p class=\"subtitle\">Upload a document or paste text. Your BERTopic backend will infer the main topic.</p>\n\n    <form id=\"analyze-form\" enctype=\"multipart/form-data\">\n      \n      <input type=\"file\" id=\"file\" name=\"file0\" accept=\".pdf,.doc,.docx,.txt,.md,.rtf\" />\n      <div class=\"hint\">Supported: PDF, Word, plain text and similar formats.</div>\n\n      <div class=\"separator\"><span>or</span></div>\n\n      <label for=\"text\">Paste text</label>\n      <textarea id=\"text\" name=\"text\" placeholder=\"Paste abstract, section, or any text chunk here...\"></textarea>\n      <div class=\"hint\">You can leave this empty if you upload a file.</div>\n\n      <div class=\"row\">\n        <button id=\"submitBtn\" type=\"submit\">Analyze Topic</button>\n        <button id=\"clearBtn\" type=\"button\">Clear</button>\n      </div>\n\n      <div id=\"result\"></div>\n      <div class=\"tiny\" id=\"debug\"></div>\n    </form>\n  </div>\n\n  <script>\n    const WEBHOOK_URL = ${JSON.stringify(WEBHOOK_URL)}; // safe injection\n\n    const form = document.getElementById(\"analyze-form\");\n    const result = document.getElementById(\"result\");\n    const submitBtn = document.getElementById(\"submitBtn\");\n    const clearBtn = document.getElementById(\"clearBtn\");\n    const debug = document.getElementById(\"debug\");\n\n    function escapeHtml(s) {\n      return String(s ?? \"\")\n        .replaceAll(\"&\",\"&amp;\")\n        .replaceAll(\"<\",\"&lt;\")\n        .replaceAll(\">\",\"&gt;\")\n        .replaceAll('\"',\"&quot;\")\n        .replaceAll(\"'\",\"&#039;\");\n    }\n\n    function normalizePayload(parsed) {\n      let payload = parsed;\n      if (payload && typeof payload === \"object\" && \"body\" in payload) payload = payload.body;\n      else if (payload && typeof payload === \"object\" && \"data\" in payload) payload = payload.data;\n\n      if (typeof payload === \"string\") {\n        try { payload = JSON.parse(payload); } catch {}\n      }\n      return payload;\n    }\n\n    function renderCard(payload, meta = {}) {\n      const topic = payload?.topic_label ?? payload?.topic ?? payload?.label ?? \"N/A\";\n      const score = payload?.score ?? payload?.confidence ?? payload?.probability ?? \"N/A\";\n      const explanation = payload?.explanation ?? payload?.reason ?? payload?.summary ?? \"\";\n\n      const keys = (payload && typeof payload === \"object\")\n        ? Object.keys(payload).join(\", \")\n        : \"(non-object payload)\";\n\n      result.innerHTML =\n        '<div class=\"card\">' +\n          '<div class=\"' + (meta.ok ? \"ok\" : \"error\") + '\">' +\n            (meta.ok ? \"Success\" : \"Error\") +\n            (meta.status ? \" (HTTP \" + escapeHtml(meta.status) + \")\" : \"\") +\n          \"</div>\" +\n          '<div style=\"margin-top:8px\"><b>Topic:</b> ' + escapeHtml(topic) + \"</div>\" +\n          \"<div><b>Score:</b> \" + escapeHtml(score) + \"</div>\" +\n          (explanation ? '<div class=\"muted\"><b>Explanation:</b> ' + escapeHtml(explanation) + \"</div>\" : \"\") +\n          '<div class=\"muted\"><b>Debug keys:</b> ' + escapeHtml(keys) + \"</div>\" +\n          (meta.rawPreview ? '<div class=\"muted\"><b>Raw preview:</b></div><pre>' + escapeHtml(meta.rawPreview) + \"</pre>\" : \"\") +\n        \"</div>\";\n    }\n\n    clearBtn.addEventListener(\"click\", () => {\n      document.getElementById(\"file\").value = \"\";\n      document.getElementById(\"text\").value = \"\";\n      result.innerHTML = \"\";\n      debug.textContent = \"\";\n    });\n\n    form.addEventListener(\"submit\", async (e) => {\n      e.preventDefault();\n\n      const file = document.getElementById(\"file\").files?.[0];\n      const text = document.getElementById(\"text\").value?.trim();\n\n      if (!file && !text) {\n        result.innerHTML = '<div class=\"card error\">Please upload a file or paste some text.</div>';\n        return;\n      }\n\n      const fd = new FormData();\n      if (file) fd.append(\"file0\", file);\n      if (text) fd.append(\"text\", text);\n\n      debug.textContent = file\n        ? \"Uploading: \" + file.name + \" (\" + file.size + \" bytes)\"\n        : \"No file selected; sending text only.\";\n\n      submitBtn.disabled = true;\n      result.innerHTML = '<div class=\"card\">Analyzing...</div>';\n\n      const controller = new AbortController();\n      const timeoutMs = 60000;\n      const t = setTimeout(() => controller.abort(), timeoutMs);\n\n      try {\n        const res = await fetch(WEBHOOK_URL, {\n          method: \"POST\",\n          body: fd\n        });\n\n        const rawText = await res.text();\n        const rawPreview = (rawText || \"[EMPTY RESPONSE]\").slice(0, 800);\n\n        let parsed;\n        try { parsed = JSON.parse(rawText); }\n        catch {\n          renderCard(\n            { topic: \"N/A\", score: \"N/A\", explanation: \"Server did not return JSON.\" },\n            { ok: false, status: res.status, rawPreview }\n          );\n          return;\n        }\n\n        const payload = normalizePayload(parsed);\n\n        if (!res.ok) {\n          renderCard(payload, { ok: false, status: res.status, rawPreview });\n          return;\n        }\n\n        renderCard(payload, { ok: true, status: res.status, rawPreview });\n\n      } catch (err) {\n        // This is what you'll see for CORS blocks: TypeError: Failed to fetch / Load failed\n        result.innerHTML =\n          '<div class=\"card error\">Fetch failed (often CORS). Add CORS headers in n8n Respond to Webhook node.</div>' +\n          '<pre>' + escapeHtml(String(err?.message ?? err ?? \"\")) + '</pre>';\n      } finally {\n        clearTimeout(t);\n        submitBtn.disabled = false;\n      }\n    });\n  </script>\n</body>\n</html>`;\n\nreturn [{ json: { html } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "c2f597ea-c579-4151-8c6c-ea33ed16a46e",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "path": "86767f0b-0871-462e-a54b-72c0ce6d2ff6",
+        "responseMode": "lastNode",
+        "options": {
+          "responsePropertyName": "html",
+          "responseContentType": "text/html; charset=utf-8"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "27d06499-7268-4177-bb35-75b3dc1651f0",
+      "name": "UI_Webhook",
+      "webhookId": "86767f0b-0871-462e-a54b-72c0ce6d2ff6"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "5e067069-574b-48a9-918b-2aa46eb0957e",
+        "responseMode": "responseNode",
+        "options": {
+          "binaryPropertyName": "file",
+          "rawBody": false
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -336,
+        176
+      ],
+      "id": "cb494ea2-71b4-4528-bb8e-4204473e4fc3",
+      "name": "Submit Text Webhook",
+      "webhookId": "5e067069-574b-48a9-918b-2aa46eb0957e"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"topic_label\": \"={{ $json.body.topic_label }}\",\n  \"score\": \"={{ $json.body.score }}\",\n  \"explanation\": \"={{ $json.body.explanation }}\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        768,
+        160
+      ],
+      "id": "1cf985e8-bd1a-4967-b577-5b77eee16bfd",
+      "name": "Respond to Submit"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/predict",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "text",
+              "value": "={{$json.text}}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        560,
+        160
+      ],
+      "id": "64ec4864-7bd0-4485-a90c-a53d29b4813e",
+      "name": "call BERTopic API"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "40c31212-d14b-403f-a8cd-57975fae0e12",
+              "leftValue": "={{$json.mode}}",
+              "rightValue": "text",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        32,
+        176
+      ],
+      "id": "ec19e315-f3de-4ab8-bffa-5f12fd675d1a",
+      "name": "text or binary"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8eb306b8-335f-449d-bb2d-be9145aef58e",
+              "name": "final_text",
+              "value": "=={{$json.text}}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        304,
+        160
+      ],
+      "id": "51a6702d-97cb-4ec1-8439-8509f9e99f6c",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\n\n// -------------------------\n// 1) Detect binary (file upload)\n// -------------------------\nconst binaryObj = item.binary || {};\nconst binaryKeys = Object.keys(binaryObj);\n\n// Prefer keys that look like file uploads first\nconst preferredKeys = [\"file\", \"file0\", \"data\", \"document\", \"upload\"];\nconst orderedKeys = [\n  ...preferredKeys.filter(k => binaryKeys.includes(k)),\n  ...binaryKeys.filter(k => !preferredKeys.includes(k)),\n];\n\n// In some n8n cases, binary may exist but not have `.data` (rare, but happens).\n// So: accept the first key that exists, and also record whether it has data.\nlet binaryKey = orderedKeys.find(k => binaryObj?.[k]) || null;\nlet hasBinary = !!binaryKey;\nlet hasBinaryData = hasBinary && !!binaryObj?.[binaryKey]?.data;\n\n// -------------------------\n// 2) Detect text (Webhook can be JSON / query / multipart form-data)\n// -------------------------\nconst body = item.json?.body;\n\n// Collect candidates from common places\nlet textRaw =\n  item.json?.text ??\n  item.json?.message ??\n  item.json?.input ??\n  item.json?.prompt ??\n  item.json?.question ??\n  item.json?.query?.text ??\n  item.json?.data?.text ??\n  item.json?.payload?.text ??\n  null;\n\n// If body exists, it often contains multipart fields\nif (textRaw == null && body != null) {\n  // body can be a string in some webhook modes\n  if (typeof body === \"string\") {\n    textRaw = body;\n  } else {\n    // body.text could be [\"...\"] or \"...\"\n    if (Array.isArray(body?.text)) textRaw = body.text.join(\"\\n\");\n    else if (typeof body?.text === \"string\") textRaw = body.text;\n\n    // Sometimes fields come as body[\"text[0]\"] etc.\n    if (textRaw == null) {\n      // pick any key that starts with \"text\"\n      const maybeTextKey = Object.keys(body).find(k => k === \"text\" || k.startsWith(\"text\"));\n      if (maybeTextKey) {\n        const v = body[maybeTextKey];\n        if (Array.isArray(v)) textRaw = v.join(\"\\n\");\n        else if (typeof v === \"string\") textRaw = v;\n      }\n    }\n  }\n}\n\n// Normalize to clean string\nconst text =\n  Array.isArray(textRaw) ? textRaw.join(\"\\n\").trim()\n  : (typeof textRaw === \"string\" ? textRaw.trim() : \"\");\n\nconst hasText = text.length > 0;\n\n// -------------------------\n// 3) Output helper: ALWAYS pass binary through if present\n// -------------------------\nfunction out(json) {\n  const o = { json };\n  if (binaryKeys.length) o.binary = binaryObj; // ✅ pass-through even if key had no `.data`\n  return [o];\n}\n\n// -------------------------\n// 4) Decide mode\n// -------------------------\nif (hasBinary && hasText) {\n  return out({\n    mode: \"both\",\n    binaryKey,\n    hasBinaryData,\n    text,\n    chars: text.length,\n  });\n}\n\nif (hasBinary) {\n  const bin = binaryObj[binaryKey] || {};\n  return out({\n    mode: \"binary\",\n    binaryKey,\n    hasBinaryData,\n    fileName: bin.fileName,\n    mimeType: bin.mimeType,\n    fileSize: bin.fileSize,\n  });\n}\n\nif (hasText) {\n  return out({\n    mode: \"text\",\n    text,\n    chars: text.length,\n  });\n}\n\nreturn out({\n  mode: \"empty\",\n  message: \"No file and no text received.\",\n  debug_json_keys: Object.keys(item.json || {}),\n  debug_body_keys: Object.keys(body || {}),\n  debug_binary_keys: binaryKeys,\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        320
+      ],
+      "id": "30c66b6c-5271-400f-9cf5-845c043ca00f",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\n\n// Detect binary\nconst binaryKeys = item.binary ? Object.keys(item.binary) : [];\nconst firstBinaryKeyWithData = binaryKeys.find(k => item.binary?.[k]?.data);\nconst hasBinary = !!firstBinaryKeyWithData;\n\n// Detect text\nconst body = item.json?.body;\n\nconst textRaw =\n  item.json?.text ??\n  body?.text ??\n  item.json?.query?.text ??\n  item.json?.data?.text ??\n  item.json?.payload?.text ??\n  null;\n\nconst text =\n  Array.isArray(textRaw) ? textRaw.join(\"\\n\").trim()\n  : (typeof textRaw === \"string\" ? textRaw.trim() : \"\");\n\nconst hasText = text.length > 0;\n\n// Decide mode\nif (hasBinary && hasText) {\n  return [{ json: { mode: \"both\", text, binaryKey: firstBinaryKeyWithData } }];\n}\n\nif (hasBinary) {\n  return [{ json: { mode: \"binary\", binaryKey: firstBinaryKeyWithData } }];\n}\n\nif (hasText) {\n  return [{ json: { mode: \"text\", text, chars: text.length } }];\n}\n\nreturn [{ json: { mode: \"empty\" } }];\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        176
+      ],
+      "id": "e6e09c0a-0473-49a0-ad53-3e88b5a3e079",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/extract_text",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "file0"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        416,
+        320
+      ],
+      "id": "958c2310-fd87-4c28-946c-11d648e9aab1",
+      "name": "HTTP Request"
+    }
+  ],
+  "pinData": {
+    "Submit Text Webhook": [
+      {
+        "json": {
+          "headers": {
+            "host": "n8n.jurnivo.tech",
+            "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+            "content-length": "789",
+            "accept": "*/*",
+            "accept-encoding": "gzip, br",
+            "accept-language": "en-US,en;q=0.9",
+            "cdn-loop": "cloudflare; loops=1",
+            "cf-connecting-ip": "2604:3d08:5d79:7c00:545f:3b83:2ca9:fb20",
+            "cf-ipcountry": "CA",
+            "cf-ray": "9b0945805ce07daf-YVR",
+            "cf-visitor": "{\"scheme\":\"https\"}",
+            "cf-warp-tag-id": "4efdcf5a-d9d5-4d84-a85f-56f5f1418565",
+            "connection": "keep-alive",
+            "content-type": "multipart/form-data; boundary=----WebKitFormBoundaryOyTtDUdoeYkTBnnn",
+            "origin": "null",
+            "priority": "u=1, i",
+            "sec-ch-ua": "\"Google Chrome\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"",
+            "sec-ch-ua-mobile": "?0",
+            "sec-ch-ua-platform": "\"macOS\"",
+            "sec-fetch-dest": "empty",
+            "sec-fetch-mode": "cors",
+            "sec-fetch-site": "cross-site",
+            "x-forwarded-for": "2604:3d08:5d79:7c00:545f:3b83:2ca9:fb20",
+            "x-forwarded-proto": "https"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "text": [
+              "Our team combines advanced machine learning expertise with deep operational insight from service-intensive environments. The founder holds graduate-level training in artificial intelligence and has recent research accepted for publication in a peer-reviewed journal, providing a strong technical foundation for system reliability, evaluation, and scalability. Our focus is on delivering and validating this platform in British Columbia to generate measurable productivity, workforce, and care-quality outcomes."
+            ]
+          },
+          "webhookUrl": "https://n8n.jurnivo.tech/webhook/papers-qa-submit",
+          "executionMode": "production"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "UI_Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit Text Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "call BERTopic API": {
+      "main": [
+        [
+          {
+            "node": "Respond to Submit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "text or binary": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "call BERTopic API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "text or binary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "call BERTopic API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "8d0cea50-bc0f-4848-ad2c-679de8db3011",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "81c55cbccbb4fce6a06bb330eff8187d3a528c96308bd4a486f3657bf1ecd761"
+  },
+  "id": "7O7Dg1b9zHlCDqig",
+  "tags": []
+}
