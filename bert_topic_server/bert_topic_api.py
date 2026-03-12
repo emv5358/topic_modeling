@@ -8,7 +8,7 @@ import traceback
 import numpy as np
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form
-
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from typing import List, Dict, Any
@@ -72,6 +72,13 @@ app = FastAPI(
     description="API to infer topics for text using a saved BERTopic model.",
     version="1.0.4-debug",
 )
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 # -----------------------------
 # Request/Response models
 # -----------------------------
@@ -126,8 +133,7 @@ from sentence_transformers import SentenceTransformer
 
 MODEL_PATH = os.getenv(
     "MODEL_PATH",
-    "/Users/test/Desktop/Research Projects/Topic-Modeling /bert_topic_server/bert_trained_topic_model",
-)
+    "./bert_trained_topic_model")
 
 if not os.path.exists(MODEL_PATH):
     raise FileNotFoundError(f"MODEL_PATH does not exist: {MODEL_PATH}")

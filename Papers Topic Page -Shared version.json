@@ -3,15 +3,15 @@
   "nodes": [
     {
       "parameters": {
-        "jsCode": "// n8n Code node (JavaScript) -> returns { html } for your UI.\n// Make sure your n8n Webhook node uses:\n// - Field Name for Binary Data: file0\n// - Respond: Using \"Respond to Webhook\" node (recommended for CORS headers)\n\nconst WEBHOOK_URL = \"https://n8n.jurnivo.tech/webhook/papers-qa-submit\"; \n// Use /webhook/ when the workflow is activated.\n\nconst html = `<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>Topic Labeling</title>\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <style>\n    * { box-sizing: border-box; }\n    body {\n      margin: 0; padding: 0;\n      font-family: system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n      background: #f3f4f6;\n      display: flex;\n      justify-content: center;\n      align-items: flex-start;\n      min-height: 100vh;\n    }\n    .container {\n      background: #ffffff;\n      margin: 24px;\n      padding: 24px 24px 32px;\n      border-radius: 16px;\n      max-width: 720px;\n      width: 100%;\n      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15);\n    }\n    h1 {\n      font-size: 1.8rem;\n      margin: 0 0 0.25rem;\n      text-align: center;\n      color: #111827;\n    }\n    .subtitle {\n      text-align: center;\n      color: #6b7280;\n      font-size: 0.95rem;\n      margin-bottom: 1.5rem;\n    }\n    label {\n      display: block;\n      font-weight: 600;\n      margin-bottom: 0.35rem;\n      color: #111827;\n    }\n    input[type=\"file\"], textarea {\n      width: 100%;\n      font: inherit;\n      margin-bottom: 0.75rem;\n    }\n    input[type=\"file\"] {\n      padding: 8px;\n      border-radius: 8px;\n      border: 1px solid #d1d5db;\n      background: #f9fafb;\n    }\n    textarea {\n      min-height: 140px;\n      resize: vertical;\n      padding: 10px 12px;\n      border-radius: 8px;\n      border: 1px solid #d1d5db;\n      background: #f9fafb;\n      white-space: pre-wrap;\n    }\n    textarea:focus, input[type=\"file\"]:focus {\n      outline: none;\n      border-color: #3b82f6;\n      box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.4);\n    }\n    .hint {\n      font-size: 0.82rem;\n      color: #6b7280;\n      margin-bottom: 0.75rem;\n    }\n    .separator {\n      display: flex;\n      align-items: center;\n      margin: 1rem 0;\n      color: #9ca3af;\n      font-size: 0.8rem;\n      text-transform: uppercase;\n      letter-spacing: 0.08em;\n    }\n    .separator::before, .separator::after {\n      content: \"\";\n      flex: 1;\n      height: 1px;\n      background: #e5e7eb;\n    }\n    .separator span { margin: 0 0.75rem; }\n    .row {\n      display: flex;\n      gap: 10px;\n      align-items: center;\n      justify-content: space-between;\n      flex-wrap: wrap;\n      margin-top: 8px;\n    }\n    button {\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      gap: 0.4rem;\n      padding: 0.6rem 1.2rem;\n      border-radius: 999px;\n      border: none;\n      font-weight: 600;\n      font-size: 0.95rem;\n      cursor: pointer;\n    }\n    #submitBtn {\n      background: #2563eb;\n      color: white;\n      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);\n    }\n    #submitBtn:hover:not(:disabled) { background: #1d4ed8; }\n    #submitBtn:disabled { opacity: 0.6; cursor: not-allowed; box-shadow: none; }\n    #clearBtn {\n      background: #e5e7eb;\n      color: #111827;\n    }\n    #clearBtn:hover:not(:disabled) { background: #d1d5db; }\n    #result { margin-top: 16px; }\n    .card {\n      margin-top: 12px;\n      padding: 12px;\n      border: 1px solid #e5e7eb;\n      border-radius: 12px;\n      background: #f9fafb;\n    }\n    .muted { margin-top: 8px; color: #6b7280; font-size: 0.92rem; line-height: 1.35; }\n    .error { color: #b91c1c; font-weight: 700; }\n    .ok { color: #065f46; font-weight: 700; }\n    pre {\n      background: #0b1220;\n      color: #e5e7eb;\n      padding: 10px 12px;\n      border-radius: 10px;\n      overflow: auto;\n      max-height: 260px;\n      white-space: pre-wrap;\n      word-break: break-word;\n      margin: 8px 0 0;\n      font-size: 0.85rem;\n    }\n    .tiny { font-size: 0.78rem; color: #6b7280; margin-top: 6px; }\n  </style>\n</head>\n\n<body>\n  <div class=\"container\">\n    <h1> Topic Labeling</h1>\n    <p class=\"subtitle\">Upload a document or paste text. Your BERTopic backend will infer the main topic.</p>\n\n    <form id=\"analyze-form\" enctype=\"multipart/form-data\">\n      \n      <input type=\"file\" id=\"file\" name=\"file0\" accept=\".pdf,.doc,.docx,.txt,.md,.rtf\" />\n      <div class=\"hint\">Supported: PDF, Word, plain text and similar formats.</div>\n\n      <div class=\"separator\"><span>or</span></div>\n\n      <label for=\"text\">Paste text</label>\n      <textarea id=\"text\" name=\"text\" placeholder=\"Paste abstract, section, or any text chunk here...\"></textarea>\n      <div class=\"hint\">You can leave this empty if you upload a file.</div>\n\n      <div class=\"row\">\n        <button id=\"submitBtn\" type=\"submit\">Analyze Topic</button>\n        <button id=\"clearBtn\" type=\"button\">Clear</button>\n      </div>\n\n      <div id=\"result\"></div>\n      <div class=\"tiny\" id=\"debug\"></div>\n    </form>\n  </div>\n\n  <script>\n    const WEBHOOK_URL = ${JSON.stringify(WEBHOOK_URL)}; // safe injection\n\n    const form = document.getElementById(\"analyze-form\");\n    const result = document.getElementById(\"result\");\n    const submitBtn = document.getElementById(\"submitBtn\");\n    const clearBtn = document.getElementById(\"clearBtn\");\n    const debug = document.getElementById(\"debug\");\n\n    function escapeHtml(s) {\n      return String(s ?? \"\")\n        .replaceAll(\"&\",\"&amp;\")\n        .replaceAll(\"<\",\"&lt;\")\n        .replaceAll(\">\",\"&gt;\")\n        .replaceAll('\"',\"&quot;\")\n        .replaceAll(\"'\",\"&#039;\");\n    }\n\n    function normalizePayload(parsed) {\n      let payload = parsed;\n      if (payload && typeof payload === \"object\" && \"body\" in payload) payload = payload.body;\n      else if (payload && typeof payload === \"object\" && \"data\" in payload) payload = payload.data;\n\n      if (typeof payload === \"string\") {\n        try { payload = JSON.parse(payload); } catch {}\n      }\n      return payload;\n    }\n\n    function renderCard(payload, meta = {}) {\n      const topic = payload?.topic_label ?? payload?.topic ?? payload?.label ?? \"N/A\";\n      const score = payload?.score ?? payload?.confidence ?? payload?.probability ?? \"N/A\";\n      const explanation = payload?.explanation ?? payload?.reason ?? payload?.summary ?? \"\";\n\n      const keys = (payload && typeof payload === \"object\")\n        ? Object.keys(payload).join(\", \")\n        : \"(non-object payload)\";\n\n      result.innerHTML =\n        '<div class=\"card\">' +\n          '<div class=\"' + (meta.ok ? \"ok\" : \"error\") + '\">' +\n            (meta.ok ? \"Success\" : \"Error\") +\n            (meta.status ? \" (HTTP \" + escapeHtml(meta.status) + \")\" : \"\") +\n          \"</div>\" +\n          '<div style=\"margin-top:8px\"><b>Topic:</b> ' + escapeHtml(topic) + \"</div>\" +\n          \"<div><b>Score:</b> \" + escapeHtml(score) + \"</div>\" +\n          (explanation ? '<div class=\"muted\"><b>Explanation:</b> ' + escapeHtml(explanation) + \"</div>\" : \"\") +\n          '<div class=\"muted\"><b>Debug keys:</b> ' + escapeHtml(keys) + \"</div>\" +\n          (meta.rawPreview ? '<div class=\"muted\"><b>Raw preview:</b></div><pre>' + escapeHtml(meta.rawPreview) + \"</pre>\" : \"\") +\n        \"</div>\";\n    }\n\n    clearBtn.addEventListener(\"click\", () => {\n      document.getElementById(\"file\").value = \"\";\n      document.getElementById(\"text\").value = \"\";\n      result.innerHTML = \"\";\n      debug.textContent = \"\";\n    });\n\n    form.addEventListener(\"submit\", async (e) => {\n      e.preventDefault();\n\n      const file = document.getElementById(\"file\").files?.[0];\n      const text = document.getElementById(\"text\").value?.trim();\n\n      if (!file && !text) {\n        result.innerHTML = '<div class=\"card error\">Please upload a file or paste some text.</div>';\n        return;\n      }\n\n      const fd = new FormData();\n      if (file) fd.append(\"file0\", file);\n      if (text) fd.append(\"text\", text);\n\n      debug.textContent = file\n        ? \"Uploading: \" + file.name + \" (\" + file.size + \" bytes)\"\n        : \"No file selected; sending text only.\";\n\n      submitBtn.disabled = true;\n      result.innerHTML = '<div class=\"card\">Analyzing...</div>';\n\n      const controller = new AbortController();\n      const timeoutMs = 60000;\n      const t = setTimeout(() => controller.abort(), timeoutMs);\n\n      try {\n        const res = await fetch(WEBHOOK_URL, {\n          method: \"POST\",\n          body: fd\n        });\n\n        const rawText = await res.text();\n        const rawPreview = (rawText || \"[EMPTY RESPONSE]\").slice(0, 800);\n\n        let parsed;\n        try { parsed = JSON.parse(rawText); }\n        catch {\n          renderCard(\n            { topic: \"N/A\", score: \"N/A\", explanation: \"Server did not return JSON.\" },\n            { ok: false, status: res.status, rawPreview }\n          );\n          return;\n        }\n\n        const payload = normalizePayload(parsed);\n\n        if (!res.ok) {\n          renderCard(payload, { ok: false, status: res.status, rawPreview });\n          return;\n        }\n\n        renderCard(payload, { ok: true, status: res.status, rawPreview });\n\n      } catch (err) {\n        // This is what you'll see for CORS blocks: TypeError: Failed to fetch / Load failed\n        result.innerHTML =\n          '<div class=\"card error\">Fetch failed (often CORS). Add CORS headers in n8n Respond to Webhook node.</div>' +\n          '<pre>' + escapeHtml(String(err?.message ?? err ?? \"\")) + '</pre>';\n      } finally {\n        clearTimeout(t);\n        submitBtn.disabled = false;\n      }\n    });\n  </script>\n</body>\n</html>`;\n\nreturn [{ json: { html } }];\n"
+        "jsCode": "const html = `<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>Topic Labeling</title>\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <style>\n    * { box-sizing: border-box; }\n    body {\n      margin: 0; padding: 0;\n      font-family: system-ui, -apple-system, sans-serif;\n      background-color: grey;\n      min-height: 100vh;\n      display: flex;\n      justify-content: center;\n      align-items: center;\n      padding: 20px;\n    }\n    .container {\n      background: white;\n      padding: 40px;\n      border-radius: 20px;\n      max-width: 700px;\n      width: 100%;\n      box-shadow: 0 20px 60px rgba(0,0,0,0.3);\n    }\n    h1 {\n      text-align: center;\n      color: #333;\n      margin: 0 0 10px;\n    }\n    .subtitle {\n      text-align: center;\n      color: #666;\n      font-size: 0.95rem;\n      margin-bottom: 30px;\n    }\n    label {\n      display: block;\n      font-weight: 600;\n      margin: 20px 0 10px;\n      color: #333;\n    }\n    input[type=\"file\"] {\n      width: 100%;\n      padding: 10px;\n      border: 2px solid #ddd;\n      border-radius: 8px;\n      background: #f9fafb;\n      margin-bottom: 10px;\n    }\n    textarea {\n      width: 100%;\n      min-height: 150px;\n      padding: 15px;\n      border: 2px solid #ddd;\n      border-radius: 8px;\n      font-family: inherit;\n      font-size: 14px;\n      resize: vertical;\n      background: #f9fafb;\n    }\n    textarea:focus, input:focus {\n      outline: none;\n      border-color: #667eea;\n      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);\n    }\n    .hint {\n      font-size: 0.85rem;\n      color: #999;\n      margin: 5px 0 15px;\n    }\n    .divider {\n      text-align: center;\n      margin: 20px 0;\n      color: #999;\n      font-weight: bold;\n      position: relative;\n    }\n    .divider::before, .divider::after {\n      content: \"\";\n      position: absolute;\n      top: 50%;\n      width: 40%;\n      height: 1px;\n      background: #ddd;\n    }\n    .divider::before { left: 0; }\n    .divider::after { right: 0; }\n    .button-group {\n      display: flex;\n      gap: 10px;\n      margin-top: 20px;\n    }\n    button {\n      flex: 1;\n      padding: 15px;\n      border: none;\n      border-radius: 8px;\n      font-size: 16px;\n      font-weight: 600;\n      cursor: pointer;\n      transition: all 0.3s;\n    }\n    .analyze-btn {\n      background: #667eea;\n      color: white;\n    }\n    .analyze-btn:hover:not(:disabled) {\n      background: #5568d3;\n      transform: translateY(-2px);\n    }\n    .analyze-btn:disabled {\n      background: #ccc;\n      cursor: not-allowed;\n    }\n    .clear-btn {\n      background: #e5e7eb;\n      color: #333;\n    }\n    .clear-btn:hover {\n      background: #d1d5db;\n    }\n    .loading {\n      display: none;\n      text-align: center;\n      padding: 30px;\n    }\n    .spinner {\n      border: 4px solid #f3f3f3;\n      border-top: 4px solid #667eea;\n      border-radius: 50%;\n      width: 50px;\n      height: 50px;\n      animation: spin 1s linear infinite;\n      margin: 0 auto 15px;\n    }\n    @keyframes spin {\n      0% { transform: rotate(0deg); }\n      100% { transform: rotate(360deg); }\n    }\n    .result {\n      display: none;\n      margin-top: 30px;\n      padding: 25px;\n      background: #f0f7ff;\n      border-radius: 15px;\n      border-left: 5px solid #667eea;\n    }\n    .result h3 {\n      color: #667eea;\n      margin: 0 0 20px;\n    }\n    .result-item {\n      margin: 15px 0;\n      padding: 15px;\n      background: white;\n      border-radius: 8px;\n    }\n    .result-label {\n      font-weight: 600;\n      color: #555;\n      display: inline-block;\n      min-width: 150px;\n    }\n    .confidence {\n      display: inline-block;\n      padding: 5px 15px;\n      border-radius: 20px;\n      font-weight: bold;\n    }\n    .confidence-high { background: #4caf50; color: white; }\n    .confidence-medium { background: #ff9800; color: white; }\n    .confidence-low { background: #f44336; color: white; }\n    .error {\n      background: #ffebee;\n      border-left: 5px solid #f44336;\n      padding: 20px;\n      margin-top: 20px;\n      border-radius: 10px;\n      display: none;\n      color: #c62828;\n    }\n  </style>\n</head>\n<body>\n  <div class=\"container\">\n    <h1>Topic Labeling</h1>\n    <p class=\"subtitle\">Upload a document or paste text. Your BERTopic backend will infer the main topic.</p>\n\n    <form id=\"analyzeForm\">\n      <label>Upload File</label>\n      <input type=\"file\" id=\"fileInput\" accept=\".pdf,.doc,.docx,.txt,.html\">\n      <p class=\"hint\">Supported: PDF, Word, plain text and similar formats.</p>\n\n      <div class=\"divider\">OR</div>\n\n      <label>Paste Text</label>\n      <textarea id=\"textInput\"></textarea>\n      <p class=\"hint\">You can leave this empty if you upload a file.</p>\n\n      <div class=\"button-group\">\n        <button type=\"submit\" class=\"analyze-btn\">Analyze Topic</button>\n        <button type=\"button\" class=\"clear-btn\" onclick=\"clearForm()\">Clear</button>\n      </div>\n    </form>\n\n    <div class=\"loading\" id=\"loading\">\n      <div class=\"spinner\"></div>\n      <p>Analyzing... please wait</p>\n    </div>\n\n    <div class=\"error\" id=\"error\"></div>\n\n    <div class=\"result\" id=\"result\">\n      <h3>Analysis Result</h3>\n      <div id=\"resultContent\"></div>\n    </div>\n  </div>\n\n  <script>\n    // Try localhost first, fallback to current host\n    const API_URL = window.location.hostname === 'localhost' \n      ? 'http://localhost:8000' \n      : 'http://' + window.location.hostname + ':8000';\n\n    document.getElementById('analyzeForm').onsubmit = async (e) => {\n      e.preventDefault();\n      \n      const fileInput = document.getElementById('fileInput');\n      const textInput = document.getElementById('textInput');\n      const file = fileInput.files[0];\n      const text = textInput.value.trim();\n\n      if (!file && !text) {\n        showError('Please upload a file or enter text');\n        return;\n      }\n\n      showLoading(true);\n      hideError();\n      hideResult();\n\n      try {\n        let response;\n\n        if (file) {\n          // File upload\n          const formData = new FormData();\n          formData.append('file', file);\n          \n          response = await fetch(API_URL + '/extract_and_predict', {\n            method: 'POST',\n            body: formData\n          });\n        } else {\n          // Text input\n          response = await fetch(API_URL + '/predict', {\n            method: 'POST',\n            headers: { 'Content-Type': 'application/json' },\n            body: JSON.stringify({ text })\n          });\n        }\n\n        if (!response.ok) {\n          throw new Error(\\`HTTP \\${response.status}: \\${response.statusText}\\`);\n        }\n\n        const data = await response.json();\n        showResult(data);\n\n      } catch (err) {\n        console.error('Error:', err);\n        showError(\\`Error: \\${err.message}. Make sure the BERTopic API is running. Try opening http://localhost:8000/docs in a new tab to verify.\\`);\n      } finally {\n        showLoading(false);\n      }\n    };\n\n    function showResult(data) {\n      const confidence = (data.score * 100).toFixed(1);\n      let confidenceClass = 'confidence-low';\n      if (confidence > 60) confidenceClass = 'confidence-high';\n      else if (confidence > 35) confidenceClass = 'confidence-medium';\n\n      document.getElementById('resultContent').innerHTML = \\`\n        <div class=\"result-item\">\n          <span class=\"result-label\">Topic ID:</span>\n          <span>\\${data.topic_id}</span>\n        </div>\n        <div class=\"result-item\">\n          <span class=\"result-label\">Topic Keywords:</span>\n          <span>\\${data.topic_label || 'N/A'}</span>\n        </div>\n        <div class=\"result-item\">\n          <span class=\"result-label\">Confidence:</span>\n          <span class=\"confidence \\${confidenceClass}\">\\${confidence}%</span>\n        </div>\n        <div class=\"result-item\">\n          <span class=\"result-label\">Explanation:</span>\n          <span>\\${data.explanation}</span>\n        </div>\n      \\`;\n\n      document.getElementById('result').style.display = 'block';\n    }\n\n    function showLoading(show) {\n      document.getElementById('loading').style.display = show ? 'block' : 'none';\n    }\n\n    function showError(message) {\n      const errorDiv = document.getElementById('error');\n      errorDiv.innerHTML = \\`<strong>Error:</strong> \\${message}\\`;\n      errorDiv.style.display = 'block';\n    }\n\n    function hideError() {\n      document.getElementById('error').style.display = 'none';\n    }\n\n    function hideResult() {\n      document.getElementById('result').style.display = 'none';\n    }\n\n    function clearForm() {\n      document.getElementById('fileInput').value = '';\n      document.getElementById('textInput').value = '';\n      hideError();\n      hideResult();\n    }\n  </script>\n</body>\n</html>`;\n\nreturn [{ json: { html } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        208,
-        0
+        736,
+        -256
       ],
-      "id": "c2f597ea-c579-4151-8c6c-ea33ed16a46e",
+      "id": "32761568-9401-4020-80c9-cf73ea2fead0",
       "name": "Code in JavaScript"
     },
     {
@@ -26,10 +26,10 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        0,
-        0
+        528,
+        -256
       ],
-      "id": "27d06499-7268-4177-bb35-75b3dc1651f0",
+      "id": "dd387b27-b606-418f-a374-65400aaec45d",
       "name": "UI_Webhook",
       "webhookId": "86767f0b-0871-462e-a54b-72c0ce6d2ff6"
     },
@@ -46,41 +46,29 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        -336,
-        176
+        192,
+        -80
       ],
-      "id": "cb494ea2-71b4-4528-bb8e-4204473e4fc3",
+      "id": "da1f5bfc-1a80-4858-9040-890ba3de8177",
       "name": "Submit Text Webhook",
       "webhookId": "5e067069-574b-48a9-918b-2aa46eb0957e"
     },
     {
       "parameters": {
-        "respondWith": "json",
-        "responseBody": "={\n  \"topic_label\": \"={{ $json.body.topic_label }}\",\n  \"score\": \"={{ $json.body.score }}\",\n  \"explanation\": \"={{ $json.body.explanation }}\"\n}\n",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.4,
-      "position": [
-        768,
-        160
-      ],
-      "id": "1cf985e8-bd1a-4967-b577-5b77eee16bfd",
-      "name": "Respond to Submit"
-    },
-    {
-      "parameters": {
         "method": "POST",
         "url": "http://host.docker.internal:8000/predict",
-        "sendBody": true,
-        "bodyParameters": {
+        "sendHeaders": true,
+        "headerParameters": {
           "parameters": [
             {
-              "name": "text",
-              "value": "={{$json.text}}"
+              "name": "Content-Type",
+              "value": "application/json"
             }
           ]
         },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": \"={{ $json.text }}\"\n}",
         "options": {
           "response": {
             "response": {
@@ -93,17 +81,17 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        560,
-        160
+        1088,
+        -96
       ],
-      "id": "64ec4864-7bd0-4485-a90c-a53d29b4813e",
+      "id": "dd17c778-5715-4193-b9f0-543d0e512ef8",
       "name": "call BERTopic API"
     },
     {
       "parameters": {
         "conditions": {
           "options": {
-            "caseSensitive": true,
+            "caseSensitive": false,
             "leftValue": "",
             "typeValidation": "loose",
             "version": 2
@@ -119,18 +107,20 @@
               }
             }
           ],
-          "combinator": "and"
+          "combinator": "or"
         },
         "looseTypeValidation": true,
-        "options": {}
+        "options": {
+          "ignoreCase": true
+        }
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        32,
-        176
+        560,
+        -80
       ],
-      "id": "ec19e315-f3de-4ab8-bffa-5f12fd675d1a",
+      "id": "5fd2b419-6783-47fe-99ca-0e5a4ccfebfe",
       "name": "text or binary"
     },
     {
@@ -151,10 +141,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        304,
-        160
+        832,
+        -96
       ],
-      "id": "51a6702d-97cb-4ec1-8439-8509f9e99f6c",
+      "id": "ffdd66b6-db67-4875-b354-f0eee8003d67",
       "name": "Edit Fields"
     },
     {
@@ -164,23 +154,23 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        208,
-        320
+        736,
+        64
       ],
-      "id": "30c66b6c-5271-400f-9cf5-845c043ca00f",
+      "id": "3715559c-e381-43bc-b0c0-b4b6dbd53cf3",
       "name": "Code in JavaScript1"
     },
     {
       "parameters": {
-        "jsCode": "const item = $input.first();\n\n// Detect binary\nconst binaryKeys = item.binary ? Object.keys(item.binary) : [];\nconst firstBinaryKeyWithData = binaryKeys.find(k => item.binary?.[k]?.data);\nconst hasBinary = !!firstBinaryKeyWithData;\n\n// Detect text\nconst body = item.json?.body;\n\nconst textRaw =\n  item.json?.text ??\n  body?.text ??\n  item.json?.query?.text ??\n  item.json?.data?.text ??\n  item.json?.payload?.text ??\n  null;\n\nconst text =\n  Array.isArray(textRaw) ? textRaw.join(\"\\n\").trim()\n  : (typeof textRaw === \"string\" ? textRaw.trim() : \"\");\n\nconst hasText = text.length > 0;\n\n// Decide mode\nif (hasBinary && hasText) {\n  return [{ json: { mode: \"both\", text, binaryKey: firstBinaryKeyWithData } }];\n}\n\nif (hasBinary) {\n  return [{ json: { mode: \"binary\", binaryKey: firstBinaryKeyWithData } }];\n}\n\nif (hasText) {\n  return [{ json: { mode: \"text\", text, chars: text.length } }];\n}\n\nreturn [{ json: { mode: \"empty\" } }];\n\n"
+        "jsCode": "const item = $input.first();\n\n// Detect binary\nconst binaryKeys = item.binary ? Object.keys(item.binary) : [];\nconst firstBinaryKeyWithData = binaryKeys.find(k => item.binary?.[k]?.data);\nconst hasBinary = !!firstBinaryKeyWithData;\n\n// Detect text\nconst body = item.json?.body;\n\nconst textRaw =\n  item.json?.text ??\n  body?.text ??\n  item.json?.query?.text ??\n  item.json?.data?.text ??\n  item.json?.payload?.text ??\n  null;\n\nconst text =\n  Array.isArray(textRaw) ? textRaw.join(\"\\n\").trim()\n  : (typeof textRaw === \"string\" ? textRaw.trim() : \"\");\n\nconst hasText = text.length > 0;\n\nconst output = {\n  json: {},\n  binary: {}\n};\n\n// Decide mode\nif (hasBinary && hasText) {\n  output.json = { \n    mode: \"both\", \n    text, \n    binaryKey: firstBinaryKeyWithData,\n    chars: text.length \n  };\n  // Pass binary data forward\n  output.binary = item.binary;\n} else if (hasBinary) {\n  output.json = { \n    mode: \"binary\", \n    binaryKey: firstBinaryKeyWithData \n  };\n  // Pass binary data forward\n  output.binary = item.binary;\n} else if (hasText) {\n  output.json = { \n    mode: \"text\", \n    text, \n    chars: text.length \n  };\n} else {\n  output.json = { mode: \"empty\" };\n}\n\nreturn [output];\n\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -144,
-        176
+        384,
+        -80
       ],
-      "id": "e6e09c0a-0473-49a0-ad53-3e88b5a3e079",
+      "id": "225a3b0c-00e9-4493-a4f9-866a902156f9",
       "name": "Code in JavaScript2"
     },
     {
@@ -203,10 +193,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        416,
-        320
+        944,
+        64
       ],
-      "id": "958c2310-fd87-4c28-946c-11d648e9aab1",
+      "id": "f83dc58f-76a8-424e-9a32-4c31449d471e",
       "name": "HTTP Request"
     }
   ],
@@ -278,13 +268,7 @@
     },
     "call BERTopic API": {
       "main": [
-        [
-          {
-            "node": "Respond to Submit",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        []
       ]
     },
     "text or binary": {
@@ -350,17 +334,15 @@
       ]
     }
   },
-  "active": true,
+  "active": false,
   "settings": {
     "executionOrder": "v1",
-    "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": false
   },
-  "versionId": "8d0cea50-bc0f-4848-ad2c-679de8db3011",
+  "versionId": "c205e8b0-a4d4-4491-8d0a-2ee4cd45f2bc",
   "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "81c55cbccbb4fce6a06bb330eff8187d3a528c96308bd4a486f3657bf1ecd761"
+    "instanceId": "7f8307dfe7c9d0b7dd7567e18b9d6b30c91fc11293df4c545499ca7743eb525a"
   },
-  "id": "7O7Dg1b9zHlCDqig",
+  "id": "iVGByzRbi5S7kQvGTw1JB",
   "tags": []
 }
